@@ -3,7 +3,7 @@
     import { fade, fly } from "svelte/transition";
     import { cubicInOut } from "svelte/easing";
 
-    import { Button } from "../../lib/components/ui/button";
+    import { Button } from "./ui/button";
 
     let { scoreboard, onstart = undefined } = $props();
     let sortedScoreboard = $derived.by(() =>

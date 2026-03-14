@@ -3,7 +3,7 @@
 	import { SvelteMap } from "svelte/reactivity";
 	import { Button } from "./lib/components/ui/button";
 	import Question from "./lib/components/Question.svelte";
-	import Scoreboard from "./lib/components/Scoreboard.svelte";
+	import WaitingToStart from "./lib/components/WaitingToStart.svelte";
 	import GetReady from "./lib/components/GetReady.svelte";
 
 	let scoreboard: SvelteMap<string, ScoreboardEntry> = new SvelteMap();
@@ -55,7 +55,7 @@
 >
 
 {#if gameState.state == "waiting"}
-	<Scoreboard
+	<WaitingToStart
 		{scoreboard}
 		onstart={() => (gameState = { state: "starting" })}
 	/>
