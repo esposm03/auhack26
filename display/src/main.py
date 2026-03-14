@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 import messages
@@ -18,25 +19,23 @@ log = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # This runs when the server starts
-    q = asyncio.Queue()
+    app.state.SM_QUEUE = asyncio.Queue()
 
     to_controllers: asyncio.Queue[ControllerCommand] = asyncio.Queue()
-    asyncio.create_task(messages.MqttHandler(q, to_controllers).run())
+    asyncio.create_task(messages.MqttHandler(app.state.SM_QUEUE, to_controllers).run())
 
     to_frontend: asyncio.Queue[FrontendCommand] = asyncio.Queue()
     app.state.WS_QUEUES = {}
     asyncio.create_task(forward_websocket(to_frontend, app.state.WS_QUEUES))
 
-    app.state.SM_QUEUE = q
-    app.state.STATE_MACHINE = StateMachine(q, to_frontend, to_controllers)
+    app.state.STATE_MACHINE = StateMachine(
+        app.state.SM_QUEUE, to_frontend, to_controllers
+    )
 
     yield
 
-    print("lifespan keys", list(app.state.WS_QUEUES.keys()), flush=True)
     for id, q in app.state.WS_QUEUES.items():
-        print(f"shutting down {id}")
         q.shutdown()
-    q.shutdown()
     to_frontend.shutdown()
     to_controllers.shutdown()
 
@@ -49,10 +48,17 @@ async def forward_websocket(
             msg = await incoming.get()
         except asyncio.QueueShutDown:
             break
-        asyncio.gather(*[out.put(msg) for out in outgoing.values()])
+        await asyncio.gather(*[out.put(msg) for out in outgoing.values()])
 
 
 app = FastAPI(lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.websocket("/ws")

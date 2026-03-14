@@ -4,6 +4,7 @@
 	import { Button } from "./lib/components/ui/button";
 	import Question from "./lib/components/Question.svelte";
 	import Scoreboard from "./lib/components/Scoreboard.svelte";
+	import GetReady from "./lib/components/GetReady.svelte";
 
 	let scoreboard: SvelteMap<string, ScoreboardEntry> = new SvelteMap();
 	const ws = new WebSocket("ws://127.0.0.1:8000/ws");
@@ -38,7 +39,7 @@
 	let timeMax = $state(30);
 
 	let gameState: GameState = $state({
-		state: "waiting",
+		state: "starting",
 	});
 </script>
 
@@ -54,7 +55,14 @@
 >
 
 {#if gameState.state == "waiting"}
-	<Scoreboard {scoreboard} />
+	<Scoreboard
+		{scoreboard}
+		onstart={() => (gameState = { state: "starting" })}
+	/>
+{/if}
+
+{#if gameState.state == "starting"}
+	<GetReady />
 {/if}
 
 {#if gameState.state == "questioning"}

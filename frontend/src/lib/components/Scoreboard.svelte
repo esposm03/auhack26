@@ -5,7 +5,7 @@
 
     import { Button } from "../../lib/components/ui/button";
 
-    let { scoreboard } = $props();
+    let { scoreboard, onstart = undefined } = $props();
     let sortedScoreboard = $derived.by(() =>
         Array.of(...scoreboard.entries()).toSorted(([_a, a], [_b, b]) =>
             a.score < b.score ? 1 : a.score == b.score ? 0 : -1,
@@ -14,7 +14,8 @@
 </script>
 
 <div
-    transition:fly={{ x: 1000, duration: 700, easing: cubicInOut }}
+    in:fly={{ x: 1000, duration: 700, easing: cubicInOut }}
+    out:fade
     class="w-dvw h-dvh flex justify-center items-center"
 >
     <!-- TODO: improve this and make it have a background and a fixed height and shit -->
@@ -30,5 +31,10 @@
         {/each}
     </ol>
 
-    <Button onclick={async () => await fetch("/start_game")}>Start game</Button>
+    <Button
+        onclick={async () => {
+            await fetch("http://localhost:8000/start");
+            if (onstart) onstart();
+        }}>Start game</Button
+    >
 </div>

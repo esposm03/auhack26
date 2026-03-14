@@ -44,6 +44,30 @@ class ScoreboardCmd(FrontendCommand):
 
 
 @dataclass
+class PlayerMadeChoiceCmd(FrontendCommand):
+    player: str
+
+    def toJSON(self) -> str:
+        return json.dumps({"kind": "player_made_choice", "user": self.player})
+
+
+@dataclass
+class TimerCmd(FrontendCommand):
+    remaining: int
+    max: int
+
+    def toJSON(self) -> str:
+        return json.dumps(
+            {"kind": "timer", "remaining": self.remaining, "max": self.max}
+        )
+
+
+class ShowScoreCmd(FrontendCommand):
+    def toJSON(self) -> str:
+        return json.dumps({"kind": "show_score"})
+
+
+@dataclass
 class ControllerCommand:
     destination: str  # color code
     payload: str
@@ -60,3 +84,27 @@ class StartGameEvent:
 
 class PickQuestionEvent:
     pass
+
+
+@dataclass
+class ButtonPressedEvent:
+    color: str
+    button: str
+
+
+class TimeUpEvent:
+    pass
+
+
+class SendScoreboardEvent:
+    pass
+
+
+class GoToWaitingEvent:
+    pass
+
+
+@dataclass
+class TimerEvent:
+    remaining: int
+    max: int

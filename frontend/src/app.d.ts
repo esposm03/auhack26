@@ -15,5 +15,5 @@ type Msg =
     | { kind: "show_question", question: string }
     ;
 
-type GameState = { state: "waiting" }
+type GameState = { state: "waiting" } | { state: "starting" }
     | { state: "questioning"; question: string };
