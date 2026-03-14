@@ -3,6 +3,8 @@
     import { fade, fly } from "svelte/transition";
     import { cubicInOut } from "svelte/easing";
 
+    import { Button } from "../../lib/components/ui/button";
+
     let { scoreboard } = $props();
     let sortedScoreboard = $derived.by(() =>
         Array.of(...scoreboard.entries()).toSorted(([_a, a], [_b, b]) =>
@@ -15,6 +17,7 @@
     transition:fly={{ x: 1000, duration: 700, easing: cubicInOut }}
     class="w-dvw h-dvh flex justify-center items-center"
 >
+    <!-- TODO: improve this and make it have a background and a fixed height and shit -->
     <ol>
         {#each sortedScoreboard as row (row[0])}
             <li
@@ -26,4 +29,6 @@
             </li>
         {/each}
     </ol>
+
+    <Button onclick={async () => await fetch("/start_game")}>Start game</Button>
 </div>

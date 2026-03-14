@@ -5,7 +5,10 @@ from common import (
     ControllerCommand,
     ControllerJoinEvent,
     FrontendCommand,
+    PickQuestionEvent,
     ScoreUpdateCmd,
+    ShowQuestionCmd,
+    StartGameEvent,
 )
 
 logger = logging.getLogger(__name__)
@@ -36,7 +39,10 @@ class StateMachine:
 
     async def driver(self):
         while True:
-            msg = await self.incoming.get()
+            try:
+                msg = await self.incoming.get()
+            except asyncio.QueueShutDown:
+                break
             fe_cmds, mqtt_cmds = self.handle(msg)
 
             coros = []
@@ -47,8 +53,16 @@ class StateMachine:
             if len(coros) > 0:
                 await asyncio.wait(coros)
 
+    def delay(self, seconds: float, event):
+        async def palle():
+            await asyncio.sleep(seconds)
+            await self.incoming.put(event)
+
+        asyncio.create_task(palle())
+
     # takes an event and returns a list of commands
     def handle(self, event) -> tuple[list[FrontendCommand], list[ControllerCommand]]:
+        logger.debug(f"Handling event {dir(event)}")
         if isinstance(event, ControllerJoinEvent):
             logger.info(f"Controller joined: {event.color}")
             if event.color not in self.scoreboard:
@@ -56,9 +70,18 @@ class StateMachine:
             return [
                 ScoreUpdateCmd(user=event.color, score=0),
             ], []
+        elif isinstance(event, StartGameEvent) and self.game_state == "waiting":
+            logger.info("Starting game")
+            self.game_state = "starting"
+            self.delay(5, PickQuestionEvent())
+            return [], []
+        elif isinstance(event, PickQuestionEvent):
+            self.game_state = "questioning"
+            # TODO: actually generate questions
+            return [ShowQuestionCmd(question="Foo bar baz?")], []
         else:
             logger.warning(f"Unhandled event: {event}")
-        return [], []
+            return [], []
 
     def get_scoreboard(self) -> dict[str, int]:
         return self.scoreboard

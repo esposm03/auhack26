@@ -24,8 +24,11 @@
 		} else if (parsed["kind"] == "timer") {
 			timeRemaining = parsed.remaining;
 			timeMax = parsed.max;
-		} else if (parsed["kind"] == "game_state") {
-			gameState = parsed.state;
+		} else if (parsed["kind"] == "set_state_waiting") {
+			gameState = { state: "waiting" };
+		} else if (parsed["kind"] == "show_question") {
+			gameState = { state: "questioning", question: parsed.question };
+			parsed.question;
 		}
 	};
 	ws.addEventListener("error", (e) => console.log(`ERROR`, e));
@@ -34,37 +37,26 @@
 	let timeRemaining = $state(30);
 	let timeMax = $state(30);
 
-	let gameState = $state("waiting");
-	let index = 0;
+	let gameState: GameState = $state({
+		state: "waiting",
+	});
 </script>
 
 <Button
 	type="button"
 	onclick={() =>
-		gameState == "waiting"
-			? (gameState = "questioning")
-			: (gameState = "waiting")}>Update state</Button
->
-<Button
-	type="button"
-	onclick={() => {
-		index += 1;
-		scoreboard.set("palle" + index, { online: true, score: index });
-	}}>Add user</Button
->
-<Button
-	type="button"
-	onclick={() =>
-		scoreboard.set("palle" + index, {
-			online: true,
-			score: scoreboard.get("palle" + index)!.score / 2,
-		})}>Edit user</Button
+		gameState.state == "waiting"
+			? (gameState = {
+					state: "questioning",
+					question: "Which is better?",
+				})
+			: (gameState = { state: "waiting" })}>Update state</Button
 >
 
-{#if gameState == "waiting"}
+{#if gameState.state == "waiting"}
 	<Scoreboard {scoreboard} />
 {/if}
 
-{#if gameState == "questioning"}
-	<Question {timeRemaining} {timeMax} />
+{#if gameState.state == "questioning"}
+	<Question question={gameState.question} {timeRemaining} {timeMax} />
 {/if}

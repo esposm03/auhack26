@@ -4,8 +4,11 @@
     import { fly } from "svelte/transition";
     import { cubicInOut } from "svelte/easing";
 
-    let { timeRemaining, timeMax }: { timeRemaining: number; timeMax: number } =
-        $props();
+    let {
+        timeRemaining,
+        timeMax,
+        question,
+    }: { timeRemaining: number; timeMax: number; question: string } = $props();
 </script>
 
 <div
@@ -14,7 +17,7 @@
 >
     <Card.Root class="w-4/5">
         <Card.Header>
-            <Card.Title>Which is better?</Card.Title>
+            <Card.Title>{question}</Card.Title>
         </Card.Header>
         <Card.Content class="grid grid-cols-2 gap-3">
             <div class="border-2 p-3 rounded">Option A</div>

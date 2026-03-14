@@ -11,5 +11,9 @@ type Msg =
     }
     | { kind: "scoreboard"; users: [string, number][] }
     | { kind: "timer", remaining: number, max: number }
-    | { kind: "game_state", state: 'waiting' }
+    | { kind: "set_state_waiting" }
+    | { kind: "show_question", question: string }
     ;
+
+type GameState = { state: "waiting" }
+    | { state: "questioning"; question: string };

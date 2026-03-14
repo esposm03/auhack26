@@ -26,6 +26,14 @@ class ScoreUpdateCmd(FrontendCommand):
 
 
 @dataclass
+class ShowQuestionCmd(FrontendCommand):
+    question: str
+
+    def toJSON(self) -> str:
+        return json.dumps({"kind": "show_question", "question": self.question})
+
+
+@dataclass
 class ScoreboardCmd(FrontendCommand):
     scoreboard: dict[str, int]
 
@@ -44,3 +52,11 @@ class ControllerCommand:
 @dataclass
 class ControllerJoinEvent:
     color: str
+
+
+class StartGameEvent:
+    pass
+
+
+class PickQuestionEvent:
+    pass
