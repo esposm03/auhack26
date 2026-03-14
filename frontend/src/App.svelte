@@ -33,7 +33,6 @@
 
 	let timeRemaining = $state(30);
 	let timeMax = $state(30);
-	let visible = $state(false);
 
 	let gameState = $state("waiting");
 	let index = 0;
@@ -67,5 +66,5 @@
 {/if}
 
 {#if gameState == "questioning"}
-	<Question visible={true} {timeRemaining} {timeMax} />
+	<Question {timeRemaining} {timeMax} />
 {/if}

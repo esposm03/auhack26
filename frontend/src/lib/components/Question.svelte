@@ -4,10 +4,8 @@
     import { fly } from "svelte/transition";
     import { cubicInOut } from "svelte/easing";
 
-    let {
-        timeRemaining,
-        timeMax,
-    }: { visible: boolean; timeRemaining: number; timeMax: number } = $props();
+    let { timeRemaining, timeMax }: { timeRemaining: number; timeMax: number } =
+        $props();
 </script>
 
 <div
