@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket
@@ -7,6 +8,8 @@ from fastapi.staticfiles import StaticFiles
 import messages
 from common import ControllerCommand, FrontendCommand
 from state import StateMachine
+
+logging.basicConfig(level=logging.DEBUG)
 
 
 @asynccontextmanager

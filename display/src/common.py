@@ -10,3 +10,8 @@ class FrontendCommand:
 class ControllerCommand:
     destination: str  # color code
     payload: str
+
+
+@dataclass
+class ControllerJoinEvent:
+    color: str
