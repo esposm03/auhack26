@@ -3,7 +3,7 @@ import logging
 
 import aiomqtt
 
-from common import ControllerCommand
+from common import ControllerCommand, ControllerJoinEvent
 
 logger = logging.getLogger(__name__)
 
@@ -34,4 +34,7 @@ class MqttHandler:
     async def recv(self):
         async for msg in self.client.messages:
             logger.debug(f"received msg: {msg}")
-            await self.outgoing.put(msg)
+            if msg.topic.matches("c2d/join"):
+                await self.outgoing.put(ControllerJoinEvent(color=msg.payload.decode()))
+            else:
+                logger.warning(f"Unhandled MQTT msg: {msg}")

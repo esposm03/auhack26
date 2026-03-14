@@ -1,7 +1,12 @@
 import asyncio
 import logging
 
-from common import ControllerCommand, ControllerJoinEvent, FrontendCommand
+from common import (
+    ControllerCommand,
+    ControllerJoinEvent,
+    FrontendCommand,
+    ScoreUpdateCmd,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -23,9 +28,9 @@ class StateMachine:
         self.to_frontend = to_frontend
         self.to_controllers = to_controllers
 
-        asyncio.create_task(self.driver())
-
         self.scoreboard = {}
+
+        asyncio.create_task(self.driver())
 
     async def driver(self):
         while True:
@@ -44,5 +49,14 @@ class StateMachine:
     def handle(self, event) -> tuple[list[FrontendCommand], list[ControllerCommand]]:
         if isinstance(event, ControllerJoinEvent):
             logger.info(f"Controller joined: {event.color}")
-            self.scoreboard[event.color] = 0
+            if event.color not in self.scoreboard:
+                self.scoreboard[event.color] = 0
+            return [
+                ScoreUpdateCmd(user=event.color, score=0),
+            ], []
+        else:
+            logger.warning(f"Unhandled event: {event}")
         return [], []
+
+    def get_scoreboard(self) -> dict[str, int]:
+        return self.scoreboard
