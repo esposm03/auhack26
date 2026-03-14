@@ -1,29 +1,18 @@
 <script lang="ts">
-    import { cn } from "../utils";
     import * as Card from "../../lib/components/ui/card";
     import { Progress } from "../../lib/components/ui/progress";
-    import { untrack } from "svelte";
+    import { fly } from "svelte/transition";
+    import { cubicInOut } from "svelte/easing";
 
     let {
-        visible,
         timeRemaining,
         timeMax,
     }: { visible: boolean; timeRemaining: number; timeMax: number } = $props();
-
-    let counter = $state(0);
-    $effect(() => {
-        visible;
-        untrack(() => (counter += 1));
-    });
 </script>
 
 <div
-    class={cn(
-        "h-dvh flex flex-col justify-center items-center gap-5 w-full -z-50 question",
-        counter > 1 && visible && "slide-in",
-        counter > 1 && !visible && "slide-out",
-        counter <= 1 && "hidden",
-    )}
+    transition:fly={{ x: -1000, duration: 700, easing: cubicInOut }}
+    class="h-dvh flex flex-col justify-center items-center gap-5 w-full -z-50 question"
 >
     <Card.Root class="w-4/5">
         <Card.Header>

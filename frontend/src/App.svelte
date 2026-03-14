@@ -1,8 +1,6 @@
 <script lang="ts">
 	import "./app.css";
 	import { SvelteMap } from "svelte/reactivity";
-	import { Progress } from "./lib/components/ui/progress";
-	import * as Card from "./lib/components/ui/card";
 	import { Button } from "./lib/components/ui/button";
 	import Question from "./lib/components/Question.svelte";
 	import Scoreboard from "./lib/components/Scoreboard.svelte";
@@ -30,21 +28,24 @@
 			gameState = parsed.state;
 		}
 	};
-
 	ws.addEventListener("error", (e) => console.log(`ERROR`, e));
 	ws.addEventListener("open", (e) => console.log("connected", e));
 
 	let timeRemaining = $state(30);
 	let timeMax = $state(30);
 	let visible = $state(false);
-	let gameState = $state("waiting");
 
+	let gameState = $state("waiting");
 	let index = 0;
 </script>
 
-<Question {visible} {timeRemaining} {timeMax} />
-
-<Button type="button" onclick={() => (visible = !visible)}>Hide</Button>
+<Button
+	type="button"
+	onclick={() =>
+		gameState == "waiting"
+			? (gameState = "questioning")
+			: (gameState = "waiting")}>Update state</Button
+>
 <Button
 	type="button"
 	onclick={() => {
@@ -63,4 +64,8 @@
 
 {#if gameState == "waiting"}
 	<Scoreboard {scoreboard} />
+{/if}
+
+{#if gameState == "questioning"}
+	<Question visible={true} {timeRemaining} {timeMax} />
 {/if}

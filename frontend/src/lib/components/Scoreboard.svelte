@@ -1,6 +1,7 @@
 <script lang="ts">
     import { flip } from "svelte/animate";
     import { fade, fly } from "svelte/transition";
+    import { cubicInOut } from "svelte/easing";
 
     let { scoreboard } = $props();
     let sortedScoreboard = $derived.by(() =>
@@ -10,7 +11,10 @@
     );
 </script>
 
-<div transition:fly={{ x: 1000, duration: 1000 }}>
+<div
+    transition:fly={{ x: 1000, duration: 700, easing: cubicInOut }}
+    class="w-dvw h-dvh flex justify-center items-center"
+>
     <ol>
         {#each sortedScoreboard as row (row[0])}
             <li
