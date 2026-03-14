@@ -9,4 +9,6 @@ type Msg =
         user: string;
         score: number;
     }
-    | { kind: "scoreboard"; users: [string, number][] };
+    | { kind: "scoreboard"; users: [string, number][] }
+    | { kind: "timer", remaining: number, max: number }
+    ;

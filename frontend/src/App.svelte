@@ -1,52 +1,61 @@
 <script lang="ts">
-  import { SvelteMap } from "svelte/reactivity";
+	import "./app.css";
+	import { SvelteMap } from "svelte/reactivity";
+	import { Progress } from "./lib/components/ui/progress";
+	import * as Card from "./lib/components/ui/card";
+	import { Button } from "./lib/components/ui/button";
+	import Question from "./lib/components/Question.svelte";
+	import Scoreboard from "./lib/components/Scoreboard.svelte";
 
-  let scoreboard: SvelteMap<string, ScoreboardEntry> = new SvelteMap();
+	let scoreboard: SvelteMap<string, ScoreboardEntry> = new SvelteMap();
+	const ws = new WebSocket("ws://127.0.0.1:8000/ws");
 
-  const ws = new WebSocket("ws://127.0.0.1:8000/ws");
-  ws.onmessage = (e) => {
-    let parsed: Msg = JSON.parse(e.data);
-    console.log("got message", parsed);
+	ws.onmessage = (e) => {
+		let parsed: Msg = JSON.parse(e.data);
 
-    if (parsed["kind"] == "scoreboard_update") {
-      scoreboard.set(parsed.user, { score: parsed.score, online: true });
-    } else if (parsed["kind"] == "scoreboard") {
-      scoreboard.clear();
-      for (const [user, score] of parsed.users) {
-        scoreboard.set(user, { score, online: true });
-      }
-    }
-  };
+		console.log("got message", parsed);
 
-  ws.addEventListener("error", (e) => console.log(`ERROR`, e));
-  ws.addEventListener("open", (e) => console.log("connected", e));
+		if (parsed["kind"] == "scoreboard_update") {
+			scoreboard.set(parsed.user, { score: parsed.score, online: true });
+		} else if (parsed["kind"] == "scoreboard") {
+			scoreboard.clear();
+
+			for (const [user, score] of parsed.users) {
+				scoreboard.set(user, { score, online: true });
+			}
+		} else if (parsed["kind"] == "timer") {
+			timeRemaining = parsed.remaining;
+			timeMax = parsed.max;
+		}
+	};
+
+	ws.addEventListener("error", (e) => console.log(`ERROR`, e));
+	ws.addEventListener("open", (e) => console.log("connected", e));
+
+	let timeRemaining = $state(30);
+	let timeMax = $state(30);
+	let visible = $state(false);
+
+	let index = 0;
 </script>
 
-<section id="center">
-  <table>
-    <thead>
-      <tr>
-        <th>User</th>
-        <th>Score</th>
-      </tr>
-    </thead>
-    <tbody>
-      {#each scoreboard as row (row[0])}
-        <tr>
-          <td>{row[0]}</td>
-          <td>{row[1].score}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
-</section>
+<Question {visible} {timeRemaining} {timeMax} />
 
-<style>
-  table,
-  tr,
-  th,
-  td {
-    border: 1px solid black;
-    border-collapse: collapse;
-  }
-</style>
+<Button type="button" onclick={() => (visible = !visible)}>Hide</Button>
+<Button
+	type="button"
+	onclick={() => {
+		index += 1;
+		scoreboard.set("palle" + index, { online: true, score: index });
+	}}>Add user</Button
+>
+<Button
+	type="button"
+	onclick={() =>
+		scoreboard.set("palle" + index, {
+			online: true,
+			score: scoreboard.get("palle" + index)!.score / 2,
+		})}>Edit user</Button
+>
+
+<Scoreboard {scoreboard} />
