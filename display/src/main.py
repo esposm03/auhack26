@@ -57,6 +57,7 @@ async def ws(ws: WebSocket):
         await ws.send_json(
             {"kind": "scoreboard", "users": list(sm.get_scoreboard().items())}
         )
+        await ws.send_json({"kind": "game_state", "state": sm.get_gamestate()})
 
         while True:
             msg: FrontendCommand = await q.get()

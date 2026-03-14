@@ -17,6 +17,7 @@ class StateMachine:
     to_controllers: asyncio.Queue[ControllerCommand]
 
     scoreboard: dict[str, int]
+    game_state: str
 
     def __init__(
         self,
@@ -29,6 +30,7 @@ class StateMachine:
         self.to_controllers = to_controllers
 
         self.scoreboard = {}
+        self.game_state = "waiting"
 
         asyncio.create_task(self.driver())
 
@@ -60,3 +62,6 @@ class StateMachine:
 
     def get_scoreboard(self) -> dict[str, int]:
         return self.scoreboard
+
+    def get_gamestate(self) -> str:
+        return self.game_state

@@ -26,6 +26,8 @@
 		} else if (parsed["kind"] == "timer") {
 			timeRemaining = parsed.remaining;
 			timeMax = parsed.max;
+		} else if (parsed["kind"] == "game_state") {
+			gameState = parsed.state;
 		}
 	};
 
@@ -35,6 +37,7 @@
 	let timeRemaining = $state(30);
 	let timeMax = $state(30);
 	let visible = $state(false);
+	let gameState = $state("waiting");
 
 	let index = 0;
 </script>
@@ -58,4 +61,6 @@
 		})}>Edit user</Button
 >
 
-<Scoreboard {scoreboard} />
+{#if gameState == "waiting"}
+	<Scoreboard {scoreboard} />
+{/if}

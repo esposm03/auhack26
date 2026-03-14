@@ -11,4 +11,5 @@ type Msg =
     }
     | { kind: "scoreboard"; users: [string, number][] }
     | { kind: "timer", remaining: number, max: number }
+    | { kind: "game_state", state: 'waiting' }
     ;
