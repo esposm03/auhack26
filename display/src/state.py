@@ -49,6 +49,7 @@ class StateMachine:
         self.game_state = "waiting"
         self.choices = {}
         self.question = None
+        self.num_remaining_questions = 4
 
         asyncio.create_task(self.driver())
 
@@ -88,6 +89,26 @@ class StateMachine:
 
         asyncio.create_task(palle())
 
+    def pick_question(self) -> tuple[list[FrontendCommand], list[ControllerCommand]]:
+        self.game_state = "questioning"
+        self.question = MultipleChoiceQuestion(
+            text="Foo?",
+            choices=["foo", "bar", "baz", "what"],
+            correct=3,
+            asked_at=time.time(),
+            max_time=5,
+        )
+        self.choices = {}
+
+        total = self.question.max_time
+        for i in range(total - 1):
+            self.delay(total - i - 1, common.TimerEvent(remaining=i + 1, max=total))
+        self.delay(total, common.TimeUpEvent())
+        return [
+            common.TimerCmd(remaining=total, max=total),
+            ShowQuestionCmd(question="Foo bar baz?"),
+        ], []
+
     def handle_waiting(
         self, event
     ) -> tuple[list[FrontendCommand], list[ControllerCommand]]:
@@ -107,7 +128,7 @@ class StateMachine:
             case common.ButtonPressedEvent():
                 return [], []
             case common.PickQuestionEvent():
-                logger.error(f"Wrong state 'waiting' for event: {event}")
+                logger.error(f"Wrong state '{self.game_state}' for event: {event}")
                 return [], []
             case _:
                 logger.error(f"Unhandled event: {event}")
@@ -120,24 +141,10 @@ class StateMachine:
             case common.ButtonPressedEvent():
                 return [], []
             case common.PickQuestionEvent():
-                self.game_state = "questioning"
-                self.question = MultipleChoiceQuestion(
-                    text="Foo?",
-                    choices=["foo", "bar", "baz", "what"],
-                    correct=3,
-                    asked_at=time.time(),
-                    max_time=30,
-                )
-                self.choices = {}
-
-                total = self.question.max_time
-                for i in range(total - 1):
-                    self.delay(i + 1, common.TimerEvent(remaining=i + 1, max=total))
-                self.delay(total, common.TimeUpEvent())
-                return [ShowQuestionCmd(question="Foo bar baz?")], []
+                return self.pick_question()
 
             case common.StartGameEvent():
-                logger.error(f"Wrong state 'waiting' for event: {event}")
+                logger.error(f"Wrong state '{self.game_state}' for event: {event}")
                 return [], []
             case _:
                 logger.error(f"Unhandled event: {event}")
@@ -173,7 +180,7 @@ class StateMachine:
                 | common.PickQuestionEvent()
                 | common.SendScoreboardEvent()
             ):
-                logger.error(f"Wrong state 'waiting' for event: {event}")
+                logger.error(f"Wrong state '{self.game_state}' for event: {event}")
                 return [], []
             case _:
                 logger.error(f"Unhandled event: {event}")
@@ -189,13 +196,14 @@ class StateMachine:
                 if self.num_remaining_questions > 0:
                     self.num_remaining_questions -= 1
                     self.delay(5, common.PickQuestionEvent())
-                return [ShowScoreCmd()], []
-            case (
-                common.StartGameEvent()
-                | common.PickQuestionEvent()
-                | common.TimeUpEvent()
-            ):
-                logger.error(f"Wrong state 'waiting' for event: {event}")
+                    return [ShowScoreCmd()], []
+                else:
+                    winner = max(self.scoreboard.items(), key=lambda x: x[1])[0]
+                    return [common.GameOverCmd(winner=winner)], []
+            case common.PickQuestionEvent():
+                return self.pick_question()
+            case common.StartGameEvent() | common.TimeUpEvent():
+                logger.error(f"Wrong state '{self.game_state}' for event: {event}")
                 return [], []
             case _:
                 logger.error(f"Unhandled event: {event}")

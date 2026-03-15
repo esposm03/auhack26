@@ -1,12 +1,30 @@
 <script lang="ts">
 	import "./app.css";
 	import { SvelteMap } from "svelte/reactivity";
-	import { Button } from "./lib/components/ui/button";
 	import Question from "./lib/components/Question.svelte";
 	import WaitingToStart from "./lib/components/WaitingToStart.svelte";
 	import GetReady from "./lib/components/GetReady.svelte";
+	import ShowScore from "./lib/components/ShowScore.svelte";
+	import GameOver from "./lib/components/GameOver.svelte";
 
 	let scoreboard: SvelteMap<string, ScoreboardEntry> = new SvelteMap();
+
+	const applyScoreboardUsers = (users: [string, number][]) => {
+		scoreboard.clear();
+
+		for (const [user, score] of users) {
+			scoreboard.set(user, { score, online: true });
+		}
+	};
+
+	const getTopScorer = () => {
+		let entries = Array.of(...scoreboard.entries());
+		if (entries.length === 0) return "Unknown";
+
+		entries.sort(([_a, a], [_b, b]) => b.score - a.score);
+		return entries[0][0];
+	};
+
 	const ws = new WebSocket("ws://127.0.0.1:8000/ws");
 
 	ws.onmessage = (e) => {
@@ -15,13 +33,16 @@
 		console.log("got message", parsed);
 
 		if (parsed["kind"] == "scoreboard_update") {
-			scoreboard.set(parsed.user, { score: parsed.score, online: true });
-		} else if (parsed["kind"] == "scoreboard") {
-			scoreboard.clear();
-
-			for (const [user, score] of parsed.users) {
-				scoreboard.set(user, { score, online: true });
+			if ("users" in parsed) {
+				applyScoreboardUsers(parsed.users);
+			} else {
+				scoreboard.set(parsed.user, {
+					score: parsed.score,
+					online: true,
+				});
 			}
+		} else if (parsed["kind"] == "scoreboard") {
+			applyScoreboardUsers(parsed.users);
 		} else if (parsed["kind"] == "timer") {
 			timeRemaining = parsed.remaining;
 			timeMax = parsed.max;
@@ -29,7 +50,17 @@
 			gameState = { state: "waiting" };
 		} else if (parsed["kind"] == "show_question") {
 			gameState = { state: "questioning", question: parsed.question };
-			parsed.question;
+		} else if (parsed["kind"] == "show_score") {
+			gameState = { state: "show_score" };
+		} else if (parsed["kind"] == "game_over") {
+			if (parsed.users) {
+				applyScoreboardUsers(parsed.users);
+			}
+
+			gameState = {
+				state: "game_over",
+				winner: parsed.winner || getTopScorer(),
+			};
 		}
 	};
 	ws.addEventListener("error", (e) => console.log(`ERROR`, e));
@@ -39,20 +70,9 @@
 	let timeMax = $state(30);
 
 	let gameState: GameState = $state({
-		state: "starting",
+		state: "waiting",
 	});
 </script>
-
-<Button
-	type="button"
-	onclick={() =>
-		gameState.state == "waiting"
-			? (gameState = {
-					state: "questioning",
-					question: "Which is better?",
-				})
-			: (gameState = { state: "waiting" })}>Update state</Button
->
 
 {#if gameState.state == "waiting"}
 	<WaitingToStart
@@ -67,4 +87,12 @@
 
 {#if gameState.state == "questioning"}
 	<Question question={gameState.question} {timeRemaining} {timeMax} />
+{/if}
+
+{#if gameState.state == "show_score"}
+	<ShowScore {scoreboard} />
+{/if}
+
+{#if gameState.state == "game_over"}
+	<GameOver {scoreboard} winner={gameState.winner} />
 {/if}

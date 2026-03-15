@@ -68,6 +68,14 @@ class ShowScoreCmd(FrontendCommand):
 
 
 @dataclass
+class GameOverCmd(FrontendCommand):
+    winner: str
+
+    def toJSON(self) -> str:
+        return json.dumps({"kind": "game_over", "winner": self.winner})
+
+
+@dataclass
 class ControllerCommand:
     destination: str  # color code
     payload: str
