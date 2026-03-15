@@ -7,9 +7,17 @@
         $props();
 
     let sortedScoreboard = $derived.by(() =>
-        Array.of(...scoreboard.entries()).toSorted(([_a, a], [_b, b]) =>
-            a.score < b.score ? 1 : a.score == b.score ? 0 : -1,
-        ),
+        Array.of(...scoreboard.entries())
+            .toSorted(([_a, a], [_b, b]) =>
+                a.score < b.score ? 1 : a.score == b.score ? 0 : -1,
+            )
+            .map(
+                ([n, x]) =>
+                    ["Controller " + n.slice(10), x] as [
+                        string,
+                        ScoreboardEntry,
+                    ],
+            ),
     );
 </script>
 
