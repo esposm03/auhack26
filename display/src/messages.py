@@ -40,10 +40,12 @@ class MqttHandler:
     async def recv(self):
         async for msg in self.client.messages:
             logger.debug(f"received msg: {msg}")
+            handled = False
             if msg.topic.matches("controllers/+/join"):
                 controller_id = msg.topic.value.split("/")[1]
                 await self.outgoing.put(ControllerJoinEvent(color=controller_id))
-            if msg.topic.matches("controllers/+/button"):
+                handled = True
+            elif msg.topic.matches("controllers/+/button"):
                 controller_id = msg.topic.value.split("/")[1]
                 which_button = msg.payload
                 await self.outgoing.put(
@@ -53,12 +55,23 @@ class MqttHandler:
                 )
 
                 await self.outgoing.put(ControllerJoinEvent(color=controller_id))
-            if msg.topic.matches("controller/+/slider"):
+                handled = True
+            elif msg.topic.matches("controllers/+/slider"):
                 controller_id = msg.topic.value.split("/")[1]
-                await self.outgoing.put(
-                    SliderValueEvent(
-                        color=controller_id, value=int(msg.payload.decode())
+                try:
+                    raw_value = float(msg.payload.decode())
+                except ValueError:
+                    logger.warning(f"Invalid slider payload: {msg.payload!r}")
+                    handled = True
+                else:
+                    value = max(0.0, min(100.0, raw_value))
+                    await self.outgoing.put(
+                        SliderValueEvent(
+                            color=controller_id,
+                            value=value,
+                        )
                     )
-                )
-            else:
+                    handled = True
+
+            if not handled:
                 logger.warning(f"Unhandled MQTT msg: {msg}")

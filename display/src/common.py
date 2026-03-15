@@ -27,7 +27,7 @@ class ScoreUpdateCmd(FrontendCommand):
 
 @dataclass
 class ShowQuestionCmd(FrontendCommand):
-    question: str
+    question: dict
 
     def toJSON(self) -> str:
         return json.dumps({"kind": "show_question", "question": self.question})
@@ -68,6 +68,19 @@ class ShowScoreCmd(FrontendCommand):
 
 
 @dataclass
+class RevealAnswerCmd(FrontendCommand):
+    reveal: dict
+
+    def toJSON(self) -> str:
+        return json.dumps({"kind": "reveal_answer", "reveal": self.reveal})
+
+
+class SetStateWaitingCmd(FrontendCommand):
+    def toJSON(self) -> str:
+        return json.dumps({"kind": "set_state_waiting"})
+
+
+@dataclass
 class GameOverCmd(FrontendCommand):
     winner: str
 
@@ -104,7 +117,7 @@ class ButtonPressedEvent:
 class SliderValueEvent:
     color: str
     value: float
-    """between 0 and 1"""
+    """between 0 and 100"""
 
 
 class TimeUpEvent:

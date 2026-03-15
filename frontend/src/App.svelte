@@ -46,10 +46,26 @@
 		} else if (parsed["kind"] == "timer") {
 			timeRemaining = parsed.remaining;
 			timeMax = parsed.max;
+		} else if (parsed["kind"] == "game_state") {
+			if (parsed.state === "waiting") {
+				gameState = { state: "waiting" };
+			} else if (parsed.state === "starting") {
+				gameState = { state: "starting" };
+			} else if (parsed.state === "showing_score") {
+				gameState = { state: "show_score" };
+			}
 		} else if (parsed["kind"] == "set_state_waiting") {
 			gameState = { state: "waiting" };
 		} else if (parsed["kind"] == "show_question") {
 			gameState = { state: "questioning", question: parsed.question };
+		} else if (parsed["kind"] == "reveal_answer") {
+			if (gameState.state === "questioning") {
+				gameState = {
+					state: "questioning",
+					question: gameState.question,
+					reveal: parsed.reveal,
+				};
+			}
 		} else if (parsed["kind"] == "show_score") {
 			gameState = { state: "show_score" };
 		} else if (parsed["kind"] == "game_over") {
@@ -86,7 +102,12 @@
 {/if}
 
 {#if gameState.state == "questioning"}
-	<Question question={gameState.question} {timeRemaining} {timeMax} />
+	<Question
+		question={gameState.question}
+		reveal={gameState.reveal}
+		{timeRemaining}
+		{timeMax}
+	/>
 {/if}
 
 {#if gameState.state == "show_score"}
