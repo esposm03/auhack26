@@ -12,7 +12,7 @@ import messages
 from common import ControllerCommand, FrontendCommand, StartGameEvent
 from state import StateMachine
 
-logging.basicConfig(level=logging.DEBUG)
+logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
 
 
@@ -76,7 +76,7 @@ async def ws(ws: WebSocket):
         await ws.send_json(
             {"kind": "scoreboard", "users": list(sm.get_scoreboard().items())}
         )
-        await ws.send_json({"kind": "game_state", "state": sm.get_gamestate()})
+        await ws.send_json(sm.get_gamestate())
 
         while True:
             try:

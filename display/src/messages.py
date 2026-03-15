@@ -39,7 +39,7 @@ class MqttHandler:
 
     async def recv(self):
         async for msg in self.client.messages:
-            logger.debug(f"received msg: {msg}")
+            logger.debug(f"received msg: {msg.topic} {msg.payload}")
             handled = False
             if msg.topic.matches("controllers/+/join"):
                 controller_id = msg.topic.value.split("/")[1]
@@ -54,7 +54,6 @@ class MqttHandler:
                     )
                 )
 
-                await self.outgoing.put(ControllerJoinEvent(color=controller_id))
                 handled = True
             elif msg.topic.matches("controllers/+/slider"):
                 controller_id = msg.topic.value.split("/")[1]

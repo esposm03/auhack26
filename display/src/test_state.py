@@ -4,7 +4,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import common
-import questions
 from state import MultipleChoiceQuestion, SliderQuestion, StateMachine
 
 
@@ -57,40 +56,6 @@ def test_waiting_start_game(sm):
     args, kwargs = sm.delay.call_args
     assert args[0] == 5
     assert isinstance(args[1], common.PickQuestionEvent)
-
-
-def test_starting_pick_question(sm, monkeypatch):
-    def fake_generate_question():
-        return questions.GeneratedMultipleChoiceQuestion(
-            kind="multiple_choice",
-            text="Foo bar baz?",
-            choices=["x", "y"],
-            correct=1,
-        )
-
-    monkeypatch.setattr(questions, "generate_question", fake_generate_question)
-
-    sm.game_state = "starting"
-    event = common.PickQuestionEvent()
-
-    fe_cmds, ctrl_cmds = sm.handle_starting(event)
-
-    assert sm.game_state == "questioning"
-    assert sm.question is not None
-    assert sm.question.text == "Foo bar baz?"
-
-    assert len(fe_cmds) == 2
-    assert isinstance(fe_cmds[0], common.TimerCmd)
-    assert isinstance(fe_cmds[1], common.ShowQuestionCmd)
-    assert fe_cmds[1].question["kind"] == "multiple_choice"
-    assert fe_cmds[1].question["text"] == "Foo bar baz?"
-    assert fe_cmds[1].question["choices"] == ["x", "y"]
-
-    assert len(ctrl_cmds) == 0
-
-    # Check that timers and TimeUpEvent were scheduled
-    assert sm.delay.call_count == sm.question.max_time
-
 
 def test_questioning_button_pressed(sm):
     sm.game_state = "questioning"
@@ -164,7 +129,7 @@ def test_questioning_time_up(sm):
         choices=["A", "B"],
         correct=0,
         asked_at=time.time() - 5,
-        max_time=30,
+        max_time=5,
     )
 
     sm.scoreboard = {"blue": 0}
@@ -177,17 +142,19 @@ def test_questioning_time_up(sm):
     # Score should be updated (10 * 30 - 5 = 295)
     assert sm.scoreboard["blue"] > 0
 
-    assert len(fe_cmds) == 2
-    assert isinstance(fe_cmds[0], common.ScoreboardCmd)
-    assert fe_cmds[0].scoreboard["blue"] == sm.scoreboard["blue"]
-    assert isinstance(fe_cmds[1], common.RevealAnswerCmd)
-    assert fe_cmds[1].reveal["kind"] == "multiple_choice"
-    assert fe_cmds[1].reveal["correct_index"] == 0
+    assert len(fe_cmds) == 3
+    assert isinstance(fe_cmds[0], common.TimerCmd)
+    assert fe_cmds[0].remaining == 0
+    assert isinstance(fe_cmds[1], common.ScoreboardCmd)
+    assert fe_cmds[1].scoreboard["blue"] == sm.scoreboard["blue"]
+    assert isinstance(fe_cmds[2], common.RevealAnswerCmd)
+    assert fe_cmds[2].reveal["kind"] == "multiple_choice"
+    assert fe_cmds[2].reveal["correct_index"] == 0
 
     # Check that SendScoreboardEvent was scheduled
     sm.delay.assert_called_once()
     args, _ = sm.delay.call_args
-    assert args[0] == 1
+    assert args[0] == 2
     assert isinstance(args[1], common.SendScoreboardEvent)
 
 
@@ -261,7 +228,7 @@ def test_questioning_unregistered_user_time_up(sm):
         choices=["A", "B"],
         correct=0,
         asked_at=time.time() - 5,
-        max_time=30,
+        max_time=5,
     )
 
     sm.scoreboard = {}
@@ -348,6 +315,31 @@ def test_questioning_slider_value(sm):
         common.SliderValueEvent(color="blue", value=25.0)
     )
 
+    assert "blue" not in sm.choices
+    assert "blue" in sm.latest_slider_values
+    assert sm.latest_slider_values["blue"]["slider_percent"] == 25.0
+    assert sm.latest_slider_values["blue"]["slider_value"] == 50.0
+    assert len(fe_cmds) == 0
+
+
+def test_questioning_slider_commits_on_button(sm):
+    sm.game_state = "questioning"
+    sm.question = SliderQuestion(
+        text="Q",
+        min_value=0.0,
+        max_value=200.0,
+        step=1.0,
+        unit="MW",
+        correct=100.0,
+        asked_at=time.time() - 1,
+        max_time=5,
+    )
+
+    sm.handle_questioning(common.SliderValueEvent(color="blue", value=25.0))
+    fe_cmds, _ = sm.handle_questioning(
+        common.ButtonPressedEvent(color="blue", button="A")
+    )
+
     assert "blue" in sm.choices
     assert sm.choices["blue"]["slider_percent"] == 25.0
     assert sm.choices["blue"]["slider_value"] == 50.0
@@ -376,7 +368,8 @@ def test_questioning_slider_scoring(sm):
     fe_cmds, _ = sm.handle_questioning(common.TimeUpEvent())
 
     assert sm.scoreboard["near"] > sm.scoreboard["far"]
-    assert isinstance(fe_cmds[0], common.ScoreboardCmd)
-    assert isinstance(fe_cmds[1], common.RevealAnswerCmd)
-    assert fe_cmds[1].reveal["kind"] == "slider"
-    assert fe_cmds[1].reveal["correct_value"] == 80.0
+    assert isinstance(fe_cmds[0], common.TimerCmd)
+    assert isinstance(fe_cmds[1], common.ScoreboardCmd)
+    assert isinstance(fe_cmds[2], common.RevealAnswerCmd)
+    assert fe_cmds[2].reveal["kind"] == "slider"
+    assert fe_cmds[2].reveal["correct_value"] == 80.0

@@ -19,16 +19,17 @@
     const sliderMidpoint = (q: SliderQuestion) => (q.min + q.max) / 2;
 
     const choiceClass = (index: number) => {
-        if (question.kind !== "multiple_choice") return "border-2 p-3 rounded flex gap-2 items-center";
+        if (question.kind !== "multiple_choice")
+            return "border-2 rounded flex gap-2 items-center";
         if (!reveal || reveal.kind !== "multiple_choice") {
-            return "border-2 p-3 rounded flex gap-2 items-center";
+            return "border-2 rounded flex gap-2 items-center";
         }
 
         if (index === reveal.correct_index) {
-            return "border-2 border-green-600 bg-green-100 text-green-900 p-3 rounded flex gap-2 items-center";
+            return "border-2 border-green-600 bg-green-100 text-green-900 rounded flex gap-2 items-center";
         }
 
-        return "border-2 border-red-600 bg-red-100 text-red-900 p-3 rounded flex gap-2 items-center";
+        return "border-2 border-red-600 bg-red-100 text-red-900 rounded flex gap-2 items-center";
     };
 
     const sliderValue = (q: SliderQuestion) => {
@@ -51,10 +52,46 @@
             <Card.Content class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {#each question.choices as choice, i}
                     <div class={choiceClass(i)}>
-                        <span class="font-bold"
-                            >{String.fromCharCode(65 + i)}.</span
+                        <svg
+                            class="h-12 p-1"
+                            viewBox="0 0 100 100"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
                         >
-                        <span>{choice}</span>
+                            <circle
+                                cx="25"
+                                cy="25"
+                                r="20"
+                                stroke="#f00"
+                                fill={i == 0 ? "#f00" : "#0000"}
+                            />
+                            <circle
+                                cx="75"
+                                cy="25"
+                                r="20"
+                                stroke="#000"
+                                fill={i == 1 ? "#000" : "#0000"}
+                            />
+                            <circle
+                                cx="25"
+                                cy="75"
+                                r="20"
+                                stroke="#000"
+                                fill={i == 2 ? "#000" : "#0000"}
+                            />
+                            <circle
+                                cx="75"
+                                cy="75"
+                                r="20"
+                                stroke="#f00"
+                                fill={i == 3 ? "#f00" : "#0000"}
+                            />
+                        </svg>
+                        <span
+                            class="font-bold inline-flex items-center gap-1 m-3"
+                        >
+                            {choice}</span
+                        >
                     </div>
                 {/each}
             </Card.Content>
@@ -63,13 +100,20 @@
                 <div class="text-sm opacity-80">
                     {#if reveal && reveal.kind === "slider"}
                         Correct value:
-                        <strong>{reveal.correct_value.toFixed(1)} {question.unit}</strong>
+                        <strong
+                            >{reveal.correct_value.toFixed(1)}
+                            {question.unit}</strong
+                        >
                     {:else}
-                        Use the radial slider on your controller to choose a value
-                        between
-                        <strong>{question.min.toFixed(1)} {question.unit}</strong>
+                        Use the radial slider on your controller to choose a
+                        value between
+                        <strong
+                            >{question.min.toFixed(1)} {question.unit}</strong
+                        >
                         and
-                        <strong>{question.max.toFixed(1)} {question.unit}</strong>.
+                        <strong
+                            >{question.max.toFixed(1)} {question.unit}</strong
+                        >.
                     {/if}
                 </div>
 
@@ -78,9 +122,11 @@
                         <span>{question.min.toFixed(1)} {question.unit}</span>
                         <span>
                             {#if reveal && reveal.kind === "slider"}
-                                correct: {sliderValue(question).toFixed(1)} {question.unit}
+                                correct: {sliderValue(question).toFixed(1)}
+                                {question.unit}
                             {:else}
-                                mid: {sliderMidpoint(question).toFixed(1)} {question.unit}
+                                mid: {sliderMidpoint(question).toFixed(1)}
+                                {question.unit}
                             {/if}
                         </span>
                         <span>{question.max.toFixed(1)} {question.unit}</span>
