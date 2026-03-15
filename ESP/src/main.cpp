@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include <WiFi.h>            // For Uno R4 WiFi, nej lol
+#include <WiFi.h>            // For esp32 WiFi
 #include <PubSubClient.h>
 
 //avoid: 2?, 4, 5, 15?
@@ -19,7 +19,7 @@
 #define BUTTON3 27
 #define BUTTON4 32
 #define POT 33
-#define BUZZER 13 //controller1: pin 13, controller2: pin 23
+#define BUZZER 23 //controller1: pin 13, controller2: pin 23
 
 bool lockedin = false;
 
@@ -100,6 +100,40 @@ void sequential_flash(int speedMs) {
         delay(speedMs);
     }
     set_all_LED_BLUE_pwm(lightPowerMap[map(50, 0, 100, 0, 255)]);
+}
+
+void sequential_flash_game_over(int speedMs) {
+    int channels[] = {channelBLUE1, channelBLUE2, channelBLUE3, channelBLUE4, channelBLUE5};
+    // Discordant, falling frequencies for a "Game Over" feel
+    int notes[] = {1000, 750, 600, 300, 262}; // E5, C5, A4, F4, C4
+
+    for (int j = 0; j < 3; j++) { // Fewer bounces, but higher impact
+        for (int i = 0; i < 5; i++) {
+            ledcWrite(channels[i], lightPowerMap[MAX_BRIGHT]);
+            
+            // Chirp effect: start at note, quickly drop 20Hz
+            ledcWriteTone(channelBUZZER, notes[i]);
+            digitalWrite(LED_GREEN, (i % 2 == 0) ? HIGH : LOW);
+            digitalWrite(LED_RED,   (i % 2 == 0) ? LOW  : HIGH);
+            
+            delay(speedMs);
+            ledcWriteTone(channelBUZZER, notes[i] - 20); // Slight "sour" bend
+            ledcWrite(channels[i], 0);
+        }
+
+        for (int i = 3; i > 0; i--) {
+            ledcWrite(channels[i], lightPowerMap[MAX_BRIGHT]);
+            ledcWriteTone(channelBUZZER, notes[i]);
+            
+            digitalWrite(LED_GREEN, (i % 2 == 0) ? HIGH : LOW);
+            digitalWrite(LED_RED,   (i % 2 == 0) ? LOW  : HIGH);
+            
+            delay(speedMs);
+            ledcWrite(channels[i], 0);
+        } 
+    }
+    ledcWriteTone(channelBUZZER, 0);
+    set_all_LED_RG_low();
 }
 
 void playHappySound() {
@@ -245,11 +279,11 @@ const char* MQTT_BROKER = "192.168.0.105";
 const uint16_t MQTT_PORT = 1883;
 
 // MQTT topic
-const char* TOPIC_SEND_BUTTON = "controllers/controller1/button";
-const char* TOPIC_SEND_POT = "controllers/controller1/slider";
-const char* TOPIC_SEND_JOIN = "controllers/controller1/join";
-const char* TOPIC_RECIEVE = "display/controller1";
-const char* HOSTNAME = "Player 1";
+const char* TOPIC_SEND_BUTTON = "controllers/controller2/button";
+const char* TOPIC_SEND_POT = "controllers/controller2/slider";
+const char* TOPIC_SEND_JOIN = "controllers/controller2/join";
+const char* TOPIC_RECIEVE = "display/controller2";
+const char* HOSTNAME = "Player 2";
 
 // WiFi and MQTT clients
 WiFiClient espClient;
@@ -365,7 +399,6 @@ void setup() {
 void loop() {
   client.loop();
 
-
   // Attach the interrupt to the pin
   // digitalPinToInterrupt converts the GPIO number to the internal interrupt ID
   attachInterrupt(digitalPinToInterrupt(BUTTON1), handleButton1Press, RISING);
@@ -373,12 +406,10 @@ void loop() {
   attachInterrupt(digitalPinToInterrupt(BUTTON3), handleButton3Press, FALLING);
   attachInterrupt(digitalPinToInterrupt(BUTTON4), handleButton4Press, RISING);
 
-
+    potValue = read_pot();
   if (millis() - lastSendTime >= interval) {
     lastSendTime = millis(); // Update the timestamp
 
-    potValue = read_pot();
-    
     // Convert int to string for MQTT publishing
     String payload = String(potValue);
     
@@ -456,11 +487,17 @@ void loop() {
         playSadSound();
         digitalWrite(LED_RED, HIGH);
     // Set a new round
-    } else if (lastCommand =="new_round") {
+    } else if (lastCommand == "new_round") {
         set_all_LED_BLUE_low();
         set_all_LED_RG_low();
         playUSBInsertSound();
+        sequential_flash(100);
         lockedin = false;
+    } else if (lastCommand == "game_over") {
+        lockedin = true;
+        set_all_LED_BLUE_low();
+        set_all_LED_RG_low();
+        sequential_flash_game_over(200);
     }
   }
   lastCommand = "";
