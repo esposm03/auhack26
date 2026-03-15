@@ -17,6 +17,7 @@ class MqttHandler:
     client: aiomqtt.Client
     incoming: asyncio.Queue[ControllerCommand]
     outgoing: asyncio.Queue
+    seen: set[str]
 
     def __init__(
         self, outgoing: asyncio.Queue, incoming: asyncio.Queue[ControllerCommand]
@@ -24,6 +25,8 @@ class MqttHandler:
         self.client = aiomqtt.Client("localhost")
         self.incoming = incoming
         self.outgoing = outgoing
+
+        self.seen = set()
 
     async def run(self):
         async with self.client as client:
@@ -34,8 +37,13 @@ class MqttHandler:
     async def send(self):
         while True:
             msg: ControllerCommand = await self.incoming.get()
-            topic = f"display/{msg.destination}"
-            await self.client.publish(topic, msg.payload)
+            if msg.destination is None:
+                for dest in self.seen:
+                    topic = f"display/{dest}"
+                    await self.client.publish(topic, msg.payload)
+            else:
+                topic = f"display/{msg.destination}"
+                await self.client.publish(topic, msg.payload)
 
     async def recv(self):
         async for msg in self.client.messages:
@@ -43,10 +51,12 @@ class MqttHandler:
             handled = False
             if msg.topic.matches("controllers/+/join"):
                 controller_id = msg.topic.value.split("/")[1]
+                self.seen.add(controller_id)
                 await self.outgoing.put(ControllerJoinEvent(color=controller_id))
                 handled = True
             elif msg.topic.matches("controllers/+/button"):
                 controller_id = msg.topic.value.split("/")[1]
+                self.seen.add(controller_id)
                 which_button = msg.payload
                 await self.outgoing.put(
                     ButtonPressedEvent(
@@ -57,6 +67,7 @@ class MqttHandler:
                 handled = True
             elif msg.topic.matches("controllers/+/slider"):
                 controller_id = msg.topic.value.split("/")[1]
+                self.seen.add(controller_id)
                 try:
                     raw_value = float(msg.payload.decode())
                 except ValueError:

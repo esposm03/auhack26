@@ -90,8 +90,8 @@ class GameOverCmd(FrontendCommand):
 
 @dataclass
 class ControllerCommand:
-    destination: str  # color code
     payload: str
+    destination: str | None = None
 
 
 @dataclass

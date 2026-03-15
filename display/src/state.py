@@ -22,6 +22,20 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass
+class SliderChoice:
+    percent: float
+    value: float
+    when: float
+
+
+@dataclass
+class MultipleChoicesChoice:
+    answer: int
+    when: float
+    awarded: bool = False
+
+
+@dataclass
 class MultipleChoiceQuestion:
     text: str
     choices: list[str]
@@ -68,6 +82,7 @@ class StateMachine:
     game_state: str
     num_remaining_questions: int
     question: None | MultipleChoiceQuestion | SliderQuestion
+    choices: dict[str, SliderChoice | MultipleChoicesChoice]
 
     def __init__(
         self,
@@ -137,7 +152,7 @@ class StateMachine:
         return [
             common.TimerCmd(remaining=total, max=total),
             ShowQuestionCmd(question=self.question.toJSON(self.question)),
-        ], []
+        ], [ControllerCommand(payload="new_round")]
 
     @staticmethod
     def _clamp(value: float, minimum: float, maximum: float) -> float:
@@ -195,7 +210,6 @@ class StateMachine:
                 return [], []
             case common.PickQuestionEvent():
                 return self.pick_question()
-
             case common.StartGameEvent():
                 logger.error(f"Wrong state '{self.game_state}' for event: {event}")
                 return [], []
@@ -220,11 +234,11 @@ class StateMachine:
                         return [], []
 
                     now = time.time()
-                    self.choices[event.color] = {
-                        "slider_percent": latest["slider_percent"],
-                        "slider_value": latest["slider_value"],
-                        "when": now,
-                    }
+                    self.choices[event.color] = SliderChoice(
+                        percent=latest["slider_percent"],
+                        value=latest["slider_value"],
+                        when=now,
+                    )
                     return [PlayerMadeChoiceCmd(player=event.color)], []
 
                 elif isinstance(self.question, MultipleChoiceQuestion):
@@ -237,10 +251,9 @@ class StateMachine:
                         return [], []
 
                     now = time.time()
-                    self.choices[event.color] = {
-                        "answer_idx": answer_idx,
-                        "when": now,
-                    }
+                    self.choices[event.color] = MultipleChoicesChoice(
+                        answer=answer_idx, when=now
+                    )
 
                     fe_cmds: list[FrontendCommand] = [
                         PlayerMadeChoiceCmd(player=event.color)
@@ -256,14 +269,18 @@ class StateMachine:
                             ),
                         )
                         self.scoreboard[event.color] += pts
-                        self.choices[event.color]["awarded"] = True
+                        x = self.choices[event.color]
+                        assert isinstance(x, MultipleChoicesChoice)
+                        x.awarded = True
                         fe_cmds.append(
                             ScoreUpdateCmd(
                                 user=event.color, score=self.scoreboard[event.color]
                             )
                         )
 
-                    return fe_cmds, []
+                    return fe_cmds, [
+                        ControllerCommand(payload="lockin", destination=event.color)
+                    ]
             case common.SliderValueEvent():
                 if not isinstance(self.question, SliderQuestion):
                     return [], []
@@ -290,16 +307,17 @@ class StateMachine:
                 for color, x in self.choices.items():
                     self.scoreboard.setdefault(color, 0)
                     if isinstance(self.question, MultipleChoiceQuestion):
-                        if x.get("awarded"):
+                        assert isinstance(x, MultipleChoicesChoice)
+                        if x.awarded:
                             continue
-                        if x.get("answer_idx") != self.question.correct:
+                        if x.answer != self.question.correct:
                             continue
 
                         pts = max(
                             0,
                             int(
                                 10 * self.question.max_time
-                                - (x["when"] - self.question.asked_at)
+                                - (x.when - self.question.asked_at)
                             ),
                         )
                     else:
@@ -307,7 +325,8 @@ class StateMachine:
                         if span <= 0:
                             continue
 
-                        slider_value = x.get("slider_value")
+                        assert isinstance(x, SliderChoice)
+                        slider_value = x.value
                         if slider_value is None:
                             continue
 
@@ -330,13 +349,44 @@ class StateMachine:
                         "correct_value": self.question.correct,
                     }
 
-                self.game_state = "showing_score"
-                self.delay(2, common.SendScoreboardEvent())
-                return [
+                fe_cmds = [
                     common.TimerCmd(remaining=0, max=self.question.max_time),
                     common.ScoreboardCmd(scoreboard=self.scoreboard),
                     common.RevealAnswerCmd(reveal=reveal_payload),
-                ], []
+                ]
+                co_cmds = []
+                q = self.question
+                if isinstance(self.question, MultipleChoiceQuestion):
+                    for [k, v] in self.choices.items():
+                        assert isinstance(v, MultipleChoicesChoice)
+                        co_cmds.append(
+                            ControllerCommand(
+                                payload="correct"
+                                if self.question.correct == v.answer
+                                else "wrong",
+                                destination=k,
+                            )
+                        )
+                if isinstance(q, SliderQuestion):
+                    try:
+                        minerr = min(
+                            self.choices,
+                            key=lambda x: abs(self.choices[x].value - q.correct),  # pyright: ignore[reportAttributeAccessIssue]
+                        )
+
+                        for k in self.choices.keys():
+                            co_cmds.append(
+                                ControllerCommand(
+                                    payload="correct" if k == minerr else "wrong",
+                                    destination=k,
+                                )
+                            )
+                    except ValueError:
+                        pass
+
+                self.game_state = "showing_score"
+                self.delay(2, common.SendScoreboardEvent())
+                return fe_cmds, co_cmds
             case (
                 common.StartGameEvent()
                 | common.PickQuestionEvent()
@@ -347,6 +397,8 @@ class StateMachine:
             case _:
                 logger.error(f"Unhandled event: {event}")
                 return [], []
+
+        return [], []
 
     def handle_showing_score(
         self, event
@@ -366,7 +418,9 @@ class StateMachine:
                     winner = max(self.scoreboard.items(), key=lambda x: x[1])[0]
                     self.game_state = "game_finished"
                     self.delay(15, common.GoToWaitingEvent())
-                    return [common.GameOverCmd(winner=winner)], []
+                    return [common.GameOverCmd(winner=winner)], [
+                        common.ControllerCommand("game_over")
+                    ]
             case common.PickQuestionEvent():
                 return self.pick_question()
             case common.StartGameEvent() | common.TimeUpEvent():
@@ -692,9 +746,9 @@ def generate_question() -> GeneratedQuestion:
     actual dataset, and returns a MultipleChoiceQuestion equivalent.
     """
     generators = [
-        q_annual_load,
-        q_negative_prices,
-        q_lowest_load_time,
+        # q_annual_load,
+        # q_negative_prices,
+        # q_lowest_load_time,
         q_slider_annual_load_estimate,
         q_slider_negative_price_share,
         q_slider_lowest_hour_estimate,
