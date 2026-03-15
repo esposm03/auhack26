@@ -2,20 +2,236 @@
 #include <WiFi.h>            // For Uno R4 WiFi, nej lol
 #include <PubSubClient.h>
 
-// LEDS
-const int LED1_PIN = 5;
+//avoid: 2?, 4, 5, 15?
 
-void set_all_LED_low() {
-    digitalWrite(LED1_PIN, LOW);
+//use 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33
+
+// Pin definitions
+#define LED_GREEN 4
+#define LED_RED 16
+#define LED_BLUE1 17
+#define LED_BLUE2 18
+#define LED_BLUE3 19
+#define LED_BLUE4 21
+#define LED_BLUE5 22
+#define BUTTON1 26
+#define BUTTON2 25
+#define BUTTON3 27
+#define BUTTON4 32
+#define POT 33
+#define BUZZER 13 //controller1: pin 13, controller2: pin 23
+
+bool lockedin = false;
+
+// Define the PWM properties
+const int freq = 5000;
+const int resolution = 8; // 0-255
+
+// Assign each LED to a unique channel
+const int channelBLUE1 = 0;
+const int channelBLUE2 = 1;
+const int channelBLUE3 = 2;
+const int channelBLUE4 = 3;
+const int channelBLUE5 = 4;
+const int channelBUZZER = 5;
+
+// Map found from https://forum.arduino.cc/t/brightness-luminance-map/144325
+static byte lightPowerMap[256] = {
+0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,2,
+2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,
+4,4,4,4,4,4,5,5,5,5,5,6,6,6,6,6,
+7,7,7,7,8,8,8,8,9,9,9,10,10,10,10,11,
+11,11,12,12,12,13,13,13,14,14,15,15,15,16,16,17,
+17,17,18,18,19,19,20,20,21,21,22,22,23,23,24,24,
+25,25,26,26,27,28,28,29,29,30,31,31,32,32,33,34,
+34,35,36,37,37,38,39,39,40,41,42,43,43,44,45,46,
+47,47,48,49,50,51,52,53,54,54,55,56,57,58,59,60,
+61,62,63,64,65,66,67,68,70,71,72,73,74,75,76,77,
+79,80,81,82,83,85,86,87,88,90,91,92,94,95,96,98,
+99,100,102,103,105,106,108,109,110,112,113,115,116,118,120,121,
+123,124,126,128,129,131,132,134,136,138,139,141,143,145,146,148,
+150,152,154,155,157,159,161,163,165,167,169,171,173,175,177,179,
+181,183,185,187,189,191,193,196,198,200,202,204,207,209,211,214,
+216,218,220,223,225,228,230,232,235,237,240,242,245,247,250,252
+};
+
+int MAX_BRIGHT = 75;
+
+void set_all_LED_BLUE_pwm(int brightness) {
+    ledcWrite(channelBLUE1, brightness);  // Very dim
+    ledcWrite(channelBLUE2, brightness);  
+    ledcWrite(channelBLUE3, brightness); 
+    ledcWrite(channelBLUE4, brightness); 
+    ledcWrite(channelBLUE5, brightness); // Full brightness
 }
 
-// BUTTONS
-const int BUTTON_PIN = 4;
-volatile bool buttonPressed = false; // 'volatile' is a must for variables used in ISRs
+// Turn off all blue LEDS
+void set_all_LED_BLUE_low() {
+    set_all_LED_BLUE_pwm(0);
+}
+
+void set_all_LED_RG_low() {
+    digitalWrite(LED_GREEN, LOW);
+    digitalWrite(LED_RED, LOW);
+}
+
+void set_all_LED_BLUE_high() {
+    set_all_LED_BLUE_pwm(20);
+}
+
+void set_all_LED_RG_high() {
+    digitalWrite(LED_GREEN, HIGH);
+    digitalWrite(LED_RED, HIGH);
+}
+
+void sequential_flash(int speedMs) {
+    int channels[] = {channelBLUE1, channelBLUE2, channelBLUE3, channelBLUE4, channelBLUE5};
+    
+    // 1. Sequentially turn them ON (Fade up)
+    for (int i = 0; i < 5; i++) {
+        ledcWrite(channels[i], lightPowerMap[MAX_BRIGHT]);
+        delay(speedMs); // Control how fast the "chase" moves
+    }
+
+    delay(100); // Brief pause at full brightness
+    // 2. Sequentially turn them OFF
+    for (int i = 0; i < 5; i++) {
+        ledcWrite(channels[i], 0);
+        delay(speedMs);
+    }
+    set_all_LED_BLUE_pwm(lightPowerMap[map(50, 0, 100, 0, 255)]);
+}
+
+void playHappySound() {
+  // A light, high-pitched "chirp-chirp"
+  ledcWriteTone(channelBUZZER, 1500); // High pitch (F#6)
+  digitalWrite(LED_GREEN, HIGH);
+  delay(60);                          // Very short
+  ledcWriteTone(channelBUZZER, 0);    
+  digitalWrite(LED_GREEN, LOW);
+  delay(30);                          
+  ledcWriteTone(channelBUZZER, 2000); // Even higher (B6)
+  digitalWrite(LED_GREEN, HIGH);
+  delay(100);                         
+  ledcWriteTone(channelBUZZER, 0);
+  digitalWrite(LED_GREEN, LOW);    
+}
+
+void playSadSound() {
+  for(int i = 0; i < 3; i++) {
+    ledcWriteTone(channelBUZZER, 300); // Low drone
+    digitalWrite(LED_RED, HIGH);
+    delay(200);
+    ledcWriteTone(channelBUZZER, 0);
+    digitalWrite(LED_RED, LOW);
+    delay(100);
+  }
+}
+
+void playLockInSound() {
+    ledcWriteTone(channelBUZZER, 880); 
+    delay(100);
+    ledcWriteTone(channelBUZZER, 1320); 
+    delay(200);
+    ledcWriteTone(channelBUZZER, 0); 
+}
+
+void playUSBInsertSound() {
+    // --- "Dun dun" ---
+    ledcWriteTone(channelBUZZER, 880);  // Note 1
+    delay(100);                         // Increased from 50
+    ledcWriteTone(channelBUZZER, 0);    // Silence
+    delay(40);                          // Distinct gap
+    
+    ledcWriteTone(channelBUZZER, 880);  // Note 2
+    delay(100);
+    ledcWriteTone(channelBUZZER, 0);    
+    delay(60);                          // Longer gap before the jump
+
+    // --- "du du" ---
+    ledcWriteTone(channelBUZZER, 1175); // Higher Note 3
+    delay(100);
+    ledcWriteTone(channelBUZZER, 0);
+    delay(40);
+
+    ledcWriteTone(channelBUZZER, 1175); // Higher Note 4
+    delay(100);
+    ledcWriteTone(channelBUZZER, 0);
+    delay(60);
+
+    // --- "Duh" ---
+    ledcWriteTone(channelBUZZER, 1047); // Final Note 5
+    delay(180);                         // Hold the final note longer
+    
+    ledcWriteTone(channelBUZZER, 0); 
+}
+
+volatile bool button1Pressed = false; // 'volatile' is a must for variables used in ISRs
+volatile bool button2Pressed = false; // 'volatile' is a must for variables used in ISRs
+volatile bool button3Pressed = false; // 'volatile' is a must for variables used in ISRs
+volatile bool button4Pressed = false; // 'volatile' is a must for variables used in ISRs
 
 // The Interrupt Service Routine (ISR)
-void IRAM_ATTR handleButtonPress() {
-  buttonPressed = true; 
+void IRAM_ATTR handleButton1Press() {
+  button1Pressed = true; 
+}
+void IRAM_ATTR handleButton2Press() {
+  button2Pressed = true; 
+}
+void IRAM_ATTR handleButton3Press() {
+  button3Pressed = true; 
+}
+void IRAM_ATTR handleButton4Press() {
+  button4Pressed = true; 
+}
+
+int pot_value;
+
+int read_pot() {
+  int v = analogRead(POT);           // Read the raw value (0-4095)
+  return map(v, 0, 4095, 0, 100);    // Map it to 0-100 and return it
+}
+
+void update_LEDS_slider(int percentage) {
+    // LED 1 (0-20%)
+    if (percentage >= 20) {
+        ledcWrite(channelBLUE1, lightPowerMap[MAX_BRIGHT]);
+    } else {
+        int val = map(percentage, 0, 20, 0, MAX_BRIGHT);
+        ledcWrite(channelBLUE1, lightPowerMap[constrain(val, 0, MAX_BRIGHT)]);
+    }
+
+    // LED 2 (20-40%)
+    if (percentage >= 40) {
+        ledcWrite(channelBLUE2, lightPowerMap[MAX_BRIGHT]);
+    } else {
+        int val = map(percentage, 20, 40, 0, MAX_BRIGHT);
+        ledcWrite(channelBLUE2, lightPowerMap[constrain(val, 0, MAX_BRIGHT)]);
+    }
+
+    // LED 3 (40-60%)
+    if (percentage >= 60) {
+        ledcWrite(channelBLUE3, lightPowerMap[MAX_BRIGHT]);
+    } else {
+        int val = map(percentage, 40, 60, 0, MAX_BRIGHT);
+        ledcWrite(channelBLUE3, lightPowerMap[constrain(val, 0, MAX_BRIGHT)]);
+    }
+
+    // LED 4 (60-80%)
+    if (percentage >= 80) {
+        ledcWrite(channelBLUE4, lightPowerMap[MAX_BRIGHT]);
+    } else {
+        int val = map(percentage, 60, 80, 0, MAX_BRIGHT);
+        ledcWrite(channelBLUE4, lightPowerMap[constrain(val, 0, MAX_BRIGHT)]);
+    }
+
+    // LED 5 (80-100%)
+    if (percentage >= 100) {
+        ledcWrite(channelBLUE5, lightPowerMap[MAX_BRIGHT]);
+    } else {
+        int val = map(percentage, 80, 100, 0, MAX_BRIGHT);
+        ledcWrite(channelBLUE5, lightPowerMap[constrain(val, 0, MAX_BRIGHT)]);
+    }
 }
 
 // WiFi credentials
@@ -23,12 +239,17 @@ const char* SSID = "nodeRED_net";
 const char* PASSWORD = "admin123";
 
 // MQTT Broker
-const char* MQTT_BROKER = "192.168.0.101";
+//const char* MQTT_BROKER = "192.168.0.101";
+//const uint16_t MQTT_PORT = 1883;
+const char* MQTT_BROKER = "192.168.0.105";
 const uint16_t MQTT_PORT = 1883;
 
 // MQTT topic
-const char* TOPIC_SEND = "controller1";
-const char* TOPIC_RECIEVE = "pc1";
+const char* TOPIC_SEND_BUTTON = "controllers/controller1/button";
+const char* TOPIC_SEND_POT = "controllers/controller1/slider";
+const char* TOPIC_SEND_JOIN = "controllers/controller1/join";
+const char* TOPIC_RECIEVE = "display/controller1";
+const char* HOSTNAME = "Player 1";
 
 // WiFi and MQTT clients
 WiFiClient espClient;
@@ -73,8 +294,9 @@ void connectMQTT() {
     Serial.print("Connecting to MQTT broker...");
 
     // Attempt to connect
-    if (client.connect("UnoR4Client")) {
+    if (client.connect(HOSTNAME)) {
       Serial.println("connected");
+      client.publish(TOPIC_SEND_JOIN, "", false);
 
       // Subscribe to topic
       client.subscribe(TOPIC_RECIEVE);
@@ -90,6 +312,10 @@ void connectMQTT() {
   }
 }
 
+unsigned long lastSendTime = 0; 
+const unsigned long interval = 500; // 500ms
+int potValue;
+
 void setup() {
   Serial.begin(115200);
   Serial1.begin(115200);
@@ -97,44 +323,148 @@ void setup() {
   client.setCallback(callback);
   connectWiFi();
   if (!client.connected()) connectMQTT();
+  
+  // Configure and attach LED 1
+  ledcSetup(channelBLUE1, freq, resolution);
+  ledcAttachPin(LED_BLUE1, channelBLUE1);
 
-  // Initialize the pin with the internal pull-up resistor enabled
-  pinMode(BUTTON_PIN, INPUT_PULLUP);
-  pinMode(LED1_PIN, OUTPUT);
+  // Configure and attach LED 2
+  ledcSetup(channelBLUE2, freq, resolution);
+  ledcAttachPin(LED_BLUE2, channelBLUE2);
+
+  // Configure and attach LED 3
+  ledcSetup(channelBLUE3, freq, resolution);
+  ledcAttachPin(LED_BLUE3, channelBLUE3);
+
+  // Configure and attach LED 4
+  ledcSetup(channelBLUE4, freq, resolution);
+  ledcAttachPin(LED_BLUE4, channelBLUE4);
+
+  // Configure and attach LED 5
+  ledcSetup(channelBLUE5, freq, resolution);
+  ledcAttachPin(LED_BLUE5, channelBLUE5);
+
+  // Configure and attach buzzer 
+  ledcSetup(channelBUZZER, 2000, 8);
+  ledcAttachPin(BUZZER, channelBUZZER);
+
+  pinMode(LED_GREEN, OUTPUT);
+  pinMode(LED_RED, OUTPUT);
+
+  Serial.begin(115200);
+
+  pinMode(BUTTON1, INPUT_PULLUP);
+  pinMode(BUTTON2, INPUT_PULLUP);
+  pinMode(BUTTON3, INPUT_PULLUP);
+  pinMode(BUTTON4, INPUT_PULLUP);
+
+  digitalWrite(BUZZER, LOW);
+  potValue = read_pot();
+}
+
+void loop() {
+  client.loop();
+
 
   // Attach the interrupt to the pin
   // digitalPinToInterrupt converts the GPIO number to the internal interrupt ID
-  attachInterrupt(digitalPinToInterrupt(BUTTON_PIN), handleButtonPress, FALLING);
+  attachInterrupt(digitalPinToInterrupt(BUTTON1), handleButton1Press, RISING);
+  attachInterrupt(digitalPinToInterrupt(BUTTON2), handleButton2Press, FALLING);
+  attachInterrupt(digitalPinToInterrupt(BUTTON3), handleButton3Press, FALLING);
+  attachInterrupt(digitalPinToInterrupt(BUTTON4), handleButton4Press, RISING);
+
+
+  if (millis() - lastSendTime >= interval) {
+    lastSendTime = millis(); // Update the timestamp
+
+    potValue = read_pot();
+    
+    // Convert int to string for MQTT publishing
+    String payload = String(potValue);
+    
+    // Publish to your topic
+    client.publish(TOPIC_SEND_POT, payload.c_str());
+    
+    Serial.print("Sent Pot Value: ");
+    Serial.println(payload);
   }
 
-void loop() {
-
-  // Read the state: HIGH = Not pressed, LOW = Pressed
-  int buttonState = digitalRead(BUTTON_PIN);
-
-  delay(50); // Small delay to help with 'bouncing'
-  
-  client.loop();  // Will trigger 'callback()' if a message arrives
-    if (buttonPressed) {
-    client.publish(TOPIC_SEND, "Button pressed!", false);
-    buttonPressed = false;
+  if (button1Pressed) {
+    client.publish(TOPIC_SEND_BUTTON, "button1", false);
+    button1Pressed = false;
   }
-  
 
+  if (button2Pressed) {
+    client.publish(TOPIC_SEND_BUTTON, "button2", false);
+    button2Pressed = false;
+  }
 
-  // Serial.print("Received message: ");
-  // Serial.println(lastCommand);
+  if (button3Pressed) {
+    client.publish(TOPIC_SEND_BUTTON, "button3", false);
+    button3Pressed = false;
+  }
 
-    // Process command
-    if (lastCommand != "") {
-        if (lastCommand == "led1_HIGH") {
-            set_all_LED_low();
-            digitalWrite(LED1_PIN, HIGH);
-            Serial.write("LED1 is HIGH!\n");
-        } else if (lastCommand == "led_LOW") {
-            set_all_LED_low();
-            Serial.write("All LEDs set to LOW!\n");
-        }
+  if (button4Pressed) {
+    client.publish(TOPIC_SEND_BUTTON, "button4", false);
+    button4Pressed = false;
+  }
+  if (lastCommand != "") {
+    // Turn all LEDS off
+    if (lastCommand == "all_low") {
+        set_all_LED_BLUE_low();
+        set_all_LED_RG_low();
+    // Turn all LEDS on
+    } else if (lastCommand == "all_high") {
+        set_all_LED_BLUE_high();
+        set_all_LED_RG_high();
+    // Test the buzzer once
+    } else if (lastCommand == "alarm") {
+        digitalWrite(BUZZER, HIGH);
+        delay(200);
+        digitalWrite(BUZZER, LOW);
+    // Turn green light on
+    } else if (lastCommand == "green_high") {
+        digitalWrite(LED_RED, LOW);
+        digitalWrite(LED_GREEN, HIGH);
+    // Turn red light on
+    } else if (lastCommand == "red_high") {
+        digitalWrite(LED_GREEN, LOW);
+        digitalWrite(LED_RED, HIGH);
+    // Play happy sound
+    } else if (lastCommand == "happy") {
+        playHappySound();
+    // Play sad sound
+    } else if (lastCommand == "sad") {
+        playSadSound();
+    // Lockin the answer
+    } else if (lastCommand == "lockin") {
+        lockedin = true;
+        playLockInSound();
+        set_all_LED_BLUE_low();
+        set_all_LED_RG_low();
+        sequential_flash(100);
+    // Correct answer
+    } else if (lastCommand == "correct") {
+        set_all_LED_BLUE_low();
+        set_all_LED_RG_low();
+        playHappySound();
+        digitalWrite(LED_GREEN, HIGH);
+    // Wrong answer
+    } else if (lastCommand == "wrong") {
+        set_all_LED_BLUE_low();
+        set_all_LED_RG_low();
+        playSadSound();
+        digitalWrite(LED_RED, HIGH);
+    // Set a new round
+    } else if (lastCommand =="new_round") {
+        set_all_LED_BLUE_low();
+        set_all_LED_RG_low();
+        playUSBInsertSound();
+        lockedin = false;
     }
-lastCommand = "";
+  }
+  lastCommand = "";
+  if (!lockedin) {
+    update_LEDS_slider(potValue);
+  }
 }
