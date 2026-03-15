@@ -100,6 +100,13 @@ class ButtonPressedEvent:
     button: str
 
 
+@dataclass
+class SliderValueEvent:
+    color: str
+    value: float
+    """between 0 and 1"""
+
+
 class TimeUpEvent:
     pass
 

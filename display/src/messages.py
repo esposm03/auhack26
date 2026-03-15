@@ -3,7 +3,12 @@ import logging
 
 import aiomqtt
 
-from common import ControllerCommand, ControllerJoinEvent
+from common import (
+    ButtonPressedEvent,
+    ControllerCommand,
+    ControllerJoinEvent,
+    SliderValueEvent,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -23,18 +28,37 @@ class MqttHandler:
     async def run(self):
         async with self.client as client:
             await client.subscribe("c2d/#")
+            await client.subscribe("controllers/#")
             await asyncio.gather(self.send(), self.recv())
 
     async def send(self):
         while True:
             msg: ControllerCommand = await self.incoming.get()
-            topic = f"d2c/{msg.destination}"
+            topic = f"display/{msg.destination}"
             await self.client.publish(topic, msg.payload)
 
     async def recv(self):
         async for msg in self.client.messages:
             logger.debug(f"received msg: {msg}")
-            if msg.topic.matches("c2d/join"):
-                await self.outgoing.put(ControllerJoinEvent(color=msg.payload.decode()))
+            if msg.topic.matches("controllers/+/join"):
+                controller_id = msg.topic.value.split("/")[1]
+                await self.outgoing.put(ControllerJoinEvent(color=controller_id))
+            if msg.topic.matches("controllers/+/button"):
+                controller_id = msg.topic.value.split("/")[1]
+                which_button = msg.payload
+                await self.outgoing.put(
+                    ButtonPressedEvent(
+                        color=controller_id, button=which_button.decode()
+                    )
+                )
+
+                await self.outgoing.put(ControllerJoinEvent(color=controller_id))
+            if msg.topic.matches("controller/+/slider"):
+                controller_id = msg.topic.value.split("/")[1]
+                await self.outgoing.put(
+                    SliderValueEvent(
+                        color=controller_id, value=int(msg.payload.decode())
+                    )
+                )
             else:
                 logger.warning(f"Unhandled MQTT msg: {msg}")
