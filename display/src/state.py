@@ -239,7 +239,9 @@ class StateMachine:
                         value=latest["slider_value"],
                         when=now,
                     )
-                    return [PlayerMadeChoiceCmd(player=event.color)], []
+                    return [PlayerMadeChoiceCmd(player=event.color)], [
+                        ControllerCommand(destination=event.color, payload="lockin")
+                    ]
 
                 elif isinstance(self.question, MultipleChoiceQuestion):
                     if event.color in self.choices:
@@ -563,7 +565,7 @@ def q_annual_load() -> GeneratedQuestion:
         choices=[ZONES[z1], ZONES[z2]],
         correct=ans_idx,
         asked_at=time.time(),
-        max_time=5,
+        max_time=15,
     )
 
 
@@ -595,7 +597,7 @@ def q_negative_prices() -> GeneratedQuestion:
         choices=["True", "False"],
         correct=0 if has_neg else 1,
         asked_at=time.time(),
-        max_time=5,
+        max_time=15,
     )
 
 
@@ -648,7 +650,7 @@ def q_lowest_load_time() -> GeneratedQuestion:
         choices=choices,
         correct=correct_idx,
         asked_at=time.time(),
-        max_time=5,
+        max_time=15,
     )
 
 
@@ -664,7 +666,7 @@ def q_slider_annual_load_estimate() -> GeneratedQuestion:
         unit="GWh",
         correct=annual_load_gwh,
         asked_at=time.time(),
-        max_time=5,
+        max_time=15,
     )
 
 
@@ -685,7 +687,7 @@ def q_slider_negative_price_share() -> GeneratedQuestion:
         unit="%",
         correct=share,
         asked_at=time.time(),
-        max_time=5,
+        max_time=15,
     )
 
 
@@ -701,7 +703,7 @@ def q_slider_lowest_hour_estimate() -> GeneratedQuestion:
         unit="hour",
         correct=lowest_hour,
         asked_at=time.time(),
-        max_time=5,
+        max_time=15,
     )
 
 
@@ -718,7 +720,7 @@ def q_slider_spot_price_median() -> GeneratedQuestion:
         unit="EUR/MWh",
         correct=median_price,
         asked_at=time.time(),
-        max_time=5,
+        max_time=15,
     )
 
 
@@ -736,7 +738,7 @@ def q_slider_spot_price_peak() -> GeneratedQuestion:
         unit="EUR/MWh",
         correct=peak_price,
         asked_at=time.time(),
-        max_time=5,
+        max_time=15,
     )
 
 
@@ -746,9 +748,9 @@ def generate_question() -> GeneratedQuestion:
     actual dataset, and returns a MultipleChoiceQuestion equivalent.
     """
     generators = [
-        # q_annual_load,
-        # q_negative_prices,
-        # q_lowest_load_time,
+        q_annual_load,
+        q_negative_prices,
+        q_lowest_load_time,
         q_slider_annual_load_estimate,
         q_slider_negative_price_share,
         q_slider_lowest_hour_estimate,
